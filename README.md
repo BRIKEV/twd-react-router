@@ -22,7 +22,7 @@ The rest of the stack:
 
 - **Vite** dev server on `:5173`, REST API proxied to **json-server** on `:3001` (`data/data.json`).
 - **Tailwind v4** + shadcn-style components (Radix primitives in `app/components/ui`).
-- **TWD** (`twd-js` + `twd-relay`) for in-browser tests, **twd-cli** for headless CI runs.
+- **TWD** (`twd-js`) for in-browser tests, **twd-cli** for headless CI runs.
 - **vite-plugin-istanbul** + **nyc** for coverage.
 
 ---
@@ -42,21 +42,18 @@ Open <http://localhost:5173>. The TWD sidebar opens with the app — hit **Run A
 
 React Router v7 in SSR framework mode is **not a Vite-served SPA**. There's no `index.html` at the project root — the framework's own dev middleware SSRs `app/root.tsx` to produce HTML. That has one consequence that matters for TWD:
 
-**The `twd()` and `twdRemote()` Vite plugins inject their bootstrap scripts via Vite's `transformIndexHtml` hook**, and that hook never fires for SSR-framework HTML. Plugin auto-injection silently no-ops — no sidebar, no relay.
+**The `twd()` Vite plugin injects its bootstrap script via Vite's `transformIndexHtml` hook**, and that hook never fires for SSR-framework HTML. Plugin auto-injection silently no-ops — no sidebar.
 
 The fix is one block in `app/root.tsx`, dev-only:
 
 ```tsx
 // app/root.tsx — inside <Layout>'s <head>
 {import.meta.env.DEV && (
-  <>
-    <script type="module" src="/@id/virtual:twd/init" />
-    <script type="module" src="/@id/virtual:twd-relay/connect" />
-  </>
+  <script type="module" src="/@id/virtual:twd/init" />
 )}
 ```
 
-The plugins still register the virtual modules and Vite still serves them at `/@id/...` — we just point at them ourselves from the SSR'd root template. The `import.meta.env.DEV` guard keeps the tags out of production.
+The plugin still registers the virtual module and Vite still serves it at `/@id/...` — we just point at it ourselves from the SSR'd root template. The `import.meta.env.DEV` guard keeps the tag out of production.
 
 > The `/@id/...` URLs assume Vite `base` is `/`. If you change `base`, prefix accordingly. The same pattern likely applies to any SSR framework that doesn't pipe through `transformIndexHtml` (SvelteKit, Nuxt, …).
 
@@ -65,13 +62,11 @@ The rest of the wiring is standard:
 ```ts
 // vite.config.ts
 import { twd } from 'twd-js/vite-plugin'
-import { twdRemote } from 'twd-relay/vite'
 
 export default defineConfig({
   plugins: [
     // …reactRouter(), tailwindcss(), tsconfigPaths(), istanbul()…
     twd({ testFilePattern: '/**/*.twd.test.{ts,tsx}', serviceWorker: false }),
-    twdRemote() as PluginOption,
   ],
   server: {
     warmup: {
@@ -82,14 +77,14 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    include: ['twd-js/bundled', 'twd-relay/browser'],
+    include: ['twd-js/bundled'],
   },
 })
 ```
 
-The `server.warmup` and `optimizeDeps` blocks aren't cosmetic — they're a second SSR-mode workaround. The injected `<script>` tags above point at virtual modules. Vite's dep scanner doesn't walk virtual modules, so it discovers their transitive deps lazily on the first browser request, optimizes them, and triggers an auto-reload to serve the optimized bundle.
+The `server.warmup` and `optimizeDeps` blocks aren't cosmetic — they're a second SSR-mode workaround. The injected `<script>` tag above points at a virtual module. Vite's dep scanner doesn't walk virtual modules, so it discovers its transitive deps lazily on the first browser request, optimizes them, and triggers an auto-reload to serve the optimized bundle.
 
-Locally it's a quick auto-refresh you barely notice. In headless CI (twd-cli + Puppeteer with a 10s timeout) it's a hard failure: `waitForSelector('#twd-sidebar-root')` times out because the bootstrap restarts mid-load and never finishes inside the window. `server.warmup.clientFiles` makes Vite walk those files' import graphs at startup. `optimizeDeps.include` explicitly pre-bundles the two entries the virtual modules pull in. With both in place, no first-request optimization happens, no reload fires, and the sidebar mounts on first hit locally and in CI.
+Locally it's a quick auto-refresh you barely notice. In headless CI (twd-cli + Puppeteer with a 10s timeout) it's a hard failure: `waitForSelector('#twd-sidebar-root')` times out because the bootstrap restarts mid-load and never finishes inside the window. `server.warmup.clientFiles` makes Vite walk those files' import graphs at startup. `optimizeDeps.include` explicitly pre-bundles the entry the virtual module pulls in. With both in place, no first-request optimization happens, no reload fires, and the sidebar mounts on first hit locally and in CI.
 
 ---
 

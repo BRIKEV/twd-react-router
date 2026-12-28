@@ -32,10 +32,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Meta />
         <Links />
         {import.meta.env.DEV && (
-          <>
-            <script type="module" src="/@id/virtual:twd/init" />
-            <script type="module" src="/@id/virtual:twd-relay/connect" />
-          </>
+          <script type="module" src="/@id/virtual:twd/init" />
         )}
       </head>
       <body>
