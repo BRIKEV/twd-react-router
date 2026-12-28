@@ -29,16 +29,10 @@ jobs:
           nohup npm run serve > json-server.log 2>&1 &
           npx wait-on http://localhost:3001/todos
 
-      # /testing is the empty mount page the tests render into (twd.config.json url).
-      - name: Start dev server
-        run: |
-          nohup npm run dev:ci > vite.log 2>&1 &
-          npx wait-on http://localhost:5173/testing --timeout 60000 || (echo "Server failed to start" && cat vite.log && exit 1)
-        env:
-          CI: true
-
       - name: Run TWD tests
         uses: BRIKEV/twd-cli/.github/actions/run@main
+        env:
+          CI: true
 
       - name: Display coverage
         run: npm run collect:coverage:text

@@ -18,7 +18,7 @@ that tests mount components into. twd-cli opens it because it is the `url` in
 
 ### Runner Commands
 
-twd-cli drives its own headless browser — only the dev server has to be up (`npm run serve:dev`).
+twd-cli drives its own headless browser and starts the app from `webServer` in `twd.config.json` (`npm run dev:ci -- --strictPort`). json-server still has to be up first (`npm run serve`).
 
 ```bash
 # Run all tests
