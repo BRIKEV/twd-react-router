@@ -7,13 +7,20 @@ import istanbul from 'vite-plugin-istanbul';
 import { twd } from 'twd-js/vite-plugin';
 
 export default defineConfig({
-  plugins: [tailwindcss(), reactRouter(), tsconfigPaths()
-    , istanbul({
+  plugins: [
+    tailwindcss(),
+    reactRouter(),
+    tsconfigPaths(),
+    istanbul({
       include: 'app/**/*',
       exclude: ['node_modules', 'tests/', 'twd-tests/', 'public/'],
       extension: ['.ts', '.tsx'],
     }),
-    twd({ testFilePattern: '/**/*.twd.test.{ts,tsx}', serviceWorker: false }),
+    twd({
+      testFilePattern: '/**/*.twd.test.{ts,tsx}',
+      search: true, // filter box
+      pace: true, // speed selector
+    }),
   ],
   server: {
     warmup: {

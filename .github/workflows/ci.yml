@@ -2,37 +2,40 @@ name: CI - twd tests
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
+
+# Lets the action post the contract validation summary as a PR comment.
+permissions:
+  contents: read
+  pull-requests: write
 
 jobs:
   test:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: 'npm'
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
 
-      # json-server first: the app's axios client and loaders talk to it on port 3001.
-      - name: Start mock API
-        run: |
-          nohup npm run serve > json-server.log 2>&1 &
-          npx wait-on http://localhost:3001/todos
+      # Seconds, before any server starts: a broken test fails here, not in the browser.
+      - name: Lint TWD tests
+        run: npm run lint:twd
 
+      # Starts the app from webServer in twd.config.json, and stops it afterwards.
+      # No json-server: the tests answer every API request with a mock.
       - name: Run TWD tests
         uses: BRIKEV/twd-cli/.github/actions/run@main
-        env:
-          CI: true
+        with:
+          contract-report: 'true'
 
       - name: Display coverage
         run: npm run collect:coverage:text

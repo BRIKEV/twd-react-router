@@ -18,7 +18,8 @@ jobs:
       github.event.label.name == 'record' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    # Belt, not workaround: a recording must never cost more than a recording.
+    # Belt, not workaround: the CLI already guards against hangs, but a
+    # recording must never cost a caller more than a recording.
     timeout-minutes: 15
     permissions:
       contents: read
@@ -27,8 +28,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
 
     steps:
-      # The PR head, not the merge commit. fetch-depth: 0 because changed-since
-      # needs the base commit in history.
+      # The PR head, not the merge commit: the point is to see the tests this
+      # branch built. fetch-depth: 0 because changed-since needs history, and a
+      # depth-1 clone does not contain the base commit at all.
       - name: Checkout the PR head
         uses: actions/checkout@v5
         with:
@@ -43,12 +45,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # json-server first: the app's axios client and loaders talk to it on port 3001.
-      - name: Start mock API
-        run: |
-          nohup npm run serve > json-server.log 2>&1 &
-          npx wait-on http://localhost:3001/todos
-
+      # Starts the app from webServer in twd.config.json, as the test workflow
+      # does. No json-server: the tests answer every API request with a mock.
       - name: Record the tests this branch added
         id: rec
         uses: BRIKEV/twd-cli/.github/actions/record@a4adb2eda3c7c6a0fac10845e52c4dc391f35d29 # v1.17.0
@@ -69,7 +67,7 @@ jobs:
           if [ "${CLIPS:-0}" = "0" ]; then
             gh pr comment "$PR_NUMBER" --body "Nothing to record: this branch added no TWD tests."
           else
-            gh pr comment "$PR_NUMBER" --body "Recording: ${CLIPS} clip(s), one per test this branch added — [download the artifact](${VIDEO_URL}) and unzip."
+            gh pr comment "$PR_NUMBER" --body "Recording: ${CLIPS} clip(s), one per test this branch added: [download the artifact](${VIDEO_URL}) and unzip."
           fi
 
       # Dropping the label makes a retry one click instead of remove-then-add.
