@@ -1,8 +1,4 @@
-import axios from 'axios';
-
-const api = axios.create({
-  baseURL: 'http://localhost:3001/api',
-});
+import { api } from "./client";
 
 export interface Todo {
   id: string;
@@ -19,6 +15,11 @@ export interface NewTodo {
 
 export const fetchTodos = async () => {
   const response = await api.get<Todo[]>('/todos');
+  return response.data;
+};
+
+export const fetchTodo = async (id: string) => {
+  const response = await api.get<Todo>(`/todos/${id}`);
   return response.data;
 };
 
