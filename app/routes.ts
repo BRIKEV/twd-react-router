@@ -9,6 +9,7 @@ export default [
       route("comments", "routes/todo-comments.tsx"),
       route("activity", "routes/todo-activity.tsx"),
     ]),
+    route("*", "routes/not-found.tsx"),
   ]),
   // Outside the layout: the empty page the tests render into.
   route("testing", "routes/testing-page.tsx"),

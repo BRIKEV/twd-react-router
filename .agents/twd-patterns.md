@@ -75,6 +75,9 @@ renderRoutes(
 - Import loaders and actions from `app/loaders/`, never from `app/routes/`: React
   Router removes `loader`, `action` and `middleware` from route modules in the browser.
 - For a page with no API, a stub loader that returns an object is enough.
+- Keep the catch-all route (`app/routes/not-found.tsx`): `twd.visit("/testing")`
+  leaves the page through a URL that does not exist, and without that route the
+  root error boundary replaces `<html>` and the sidebar covers the page.
 - The stub router keeps its URL in memory, so the browser URL stays on `/testing`.
 
 ## Standard beforeEach
