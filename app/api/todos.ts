@@ -11,7 +11,7 @@ export interface Todo {
   date: string;
 }
 
-interface NewTodo {
+export interface NewTodo {
   title: string;
   description: string;
   date: string;
@@ -30,4 +30,3 @@ export const createTodo = async (todo: NewTodo) => {
 export const deleteTodo = async (id: string) => {
   await api.delete(`/todos/${id}`);
 };
-

@@ -1,46 +1,29 @@
 import { useFetcher } from "react-router";
-import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '~/components/ui/card';
-import { Button } from '~/components/ui/button';
+import Alert from "~/components/Alert";
+import { Button } from "~/components/ui/button";
+import type { Todo } from "~/api/todos";
 
-interface Todo {
-  id: string;
-  title: string;
-  description: string;
-  date: string;
-}
-
-interface TodoItemProps {
-  todo: Todo;
-}
-
-export default function TodoItem({ todo }: TodoItemProps) {
-  const deleteFetcher = useFetcher();
-  const isDeleting = deleteFetcher.state === "submitting" || deleteFetcher.state === "loading";
+export default function TodoItem({ todo }: { todo: Todo }) {
+  const fetcher = useFetcher<{ error: string }>();
+  const isDeleting = fetcher.state !== "idle";
 
   return (
-    <Card data-testid="todo-item">
-      <CardHeader>
-        <CardTitle data-testid={`todo-title-${todo.id}`}>{todo.title}</CardTitle>
-        <CardDescription data-testid={`todo-description-${todo.id}`}>{todo.description}</CardDescription>
-      </CardHeader>
-      <CardFooter className="flex justify-between items-center">
-        <span className="text-sm text-muted-foreground" data-testid={`todo-date-${todo.id}`}>
-          Date: {todo.date}
-        </span>
-        <deleteFetcher.Form method="DELETE" action="/todos">
+    <li className="space-y-4 rounded-lg border bg-card p-6">
+      <div>
+        <h3 className="text-xl font-semibold">{todo.title}</h3>
+        <p className="mt-2 text-muted-foreground">{todo.description}</p>
+      </div>
+      <div className="flex items-center justify-between gap-4">
+        <span className="font-mono text-sm text-muted-foreground">Date: {todo.date}</span>
+        <fetcher.Form method="DELETE" action="/todos">
           <input type="hidden" name="id" value={todo.id} />
-          <Button
-            type="submit"
-            variant="destructive"
-            size="sm"
-            disabled={isDeleting}
-            data-testid={`delete-todo-${todo.id}`}
-          >
+          <Button type="submit" variant="outline" size="sm" disabled={isDeleting}>
             {isDeleting ? "Deleting..." : "Delete"}
+            <span className="sr-only"> {todo.title}</span>
           </Button>
-        </deleteFetcher.Form>
-      </CardFooter>
-    </Card>
+        </fetcher.Form>
+      </div>
+      {!isDeleting && fetcher.data?.error && <Alert>{fetcher.data.error}</Alert>}
+    </li>
   );
 }
-
