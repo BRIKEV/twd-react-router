@@ -1,218 +1,260 @@
-# twd-react-router
+# TWD + React Router: a mini tutorial
 
-A showcase of testing **React Router v7** (SSR framework mode) **in the browser, while you build**, with [TWD](https://github.com/BRIKEV/twd-js).
+A small todo app built with [React Router](https://reactrouter.com/) v7 in framework mode, with server rendering, and tested with [TWD (Test While Developing)](https://twd.dev/). Use it to see what TWD gives you, one step at a time.
 
-![TWD sidebar running tests against the Todo List page](./showcase.png)
+![TWD sidebar next to a React Router todo page: a test types a title, a description and a date, the new todo joins the list, and then all the tests run](docs/twd-sidebar.gif)
 
-The sidebar on the left is TWD running real assertions against the app on the right. No jsdom, no Vitest workers, no extra renderer — just the dev server and an in-browser test panel.
+Those are real tests, clicking through the real pages in the browser. No backend is running: TWD mocks every request.
 
----
+| Step | What you get |
+|---|---|
+| [1. Watch tests in the browser](#1-watch-tests-in-the-browser) | A sidebar next to your app that runs tests while you code |
+| [2. Read a test](#2-read-a-test) | Mock the API, mount a route, check the result |
+| [3. Run them headlessly](#3-run-them-headlessly) | The same tests in the terminal, ready for CI |
+| [4. Contract testing](#4-contract-testing) | Mocks that cannot drift from your OpenAPI spec |
+| [5. Code coverage](#5-code-coverage) | Which lines your tests never reach |
+| [6. Video of a test](#6-video-of-a-test) | A clip for whoever reviews your pull request |
+| [7. All of it in CI](#7-all-of-it-in-ci) | Two short GitHub Actions workflows |
 
-## What this project demonstrates
+## Start
 
-| React Router 7 feature | Where it lives | What it does |
-|---|---|---|
-| **SSR framework mode** | `react-router.config.ts` | `ssr: true` — server renders the initial HTML, then hydrates |
-| **File-based routes** | `app/routes/*` + `app/routes.ts` | `/`, `/todos`, `/testing` |
-| **Loaders & actions** | `app/routes/todolist.tsx` | `loader` returns the todo list; `action` handles create + delete against json-server |
-| **Forms** | `app/routes/todolist.tsx` | `react-hook-form` + React Router `<Form>` for create-todo |
-| **Test isolation** | `app/twd-tests/*` | `createRoutesStub` mounts a single route with stubbed loaders/actions inside the harness page |
-
-The rest of the stack:
-
-- **Vite** dev server on `:5173`, REST API proxied to **json-server** on `:3001` (`data/data.json`).
-- **Tailwind v4** + shadcn-style components (Radix primitives in `app/components/ui`).
-- **TWD** (`twd-js`) for in-browser tests, **twd-cli** for headless CI runs.
-- **vite-plugin-istanbul** + **nyc** for coverage.
-
----
-
-## Getting started
-
-```bash
+```sh
 npm install
-npm run serve:dev   # json-server on :3001 + Vite dev on :5173
+npm run dev
 ```
 
-Open <http://localhost:5173>. The TWD sidebar opens with the app — hit **Run All** to run the tests in `app/twd-tests/`.
+Open <http://localhost:5173/testing>. The TWD sidebar is on the left.
 
----
+You don't need an API to run the tests. To use the app by hand, run `npm run serve:dev` instead and open <http://localhost:5173>: it also starts a JSON Server on port 3001.
 
-## Setting up TWD in React Router v7
+## 1. Watch tests in the browser
 
-React Router v7 in SSR framework mode is **not a Vite-served SPA**. There's no `index.html` at the project root — the framework's own dev middleware SSRs `app/root.tsx` to produce HTML. That has one consequence that matters for TWD:
+In the sidebar:
 
-**The `twd()` Vite plugin injects its bootstrap script via Vite's `transformIndexHtml` hook**, and that hook never fires for SSR-framework HTML. Plugin auto-injection silently no-ops — no sidebar.
+- Press **Run All**, or the play button next to one test.
+- Set **Speed** to 300 or 600 ms to follow each step.
+- Click through the log of a test to see every query, event and assertion.
 
-The fix is one block in `app/root.tsx`, dev-only:
+Now edit [`app/twd-tests/todoList.twd.test.tsx`](app/twd-tests/todoList.twd.test.tsx) and save. The page reloads with your change, ready to run again.
 
-```tsx
-// app/root.tsx — inside <Layout>'s <head>
-{import.meta.env.DEV && (
-  <script type="module" src="/@id/virtual:twd/init" />
-)}
-```
-
-The plugin still registers the virtual module and Vite still serves it at `/@id/...` — we just point at it ourselves from the SSR'd root template. The `import.meta.env.DEV` guard keeps the tag out of production.
-
-> The `/@id/...` URLs assume Vite `base` is `/`. If you change `base`, prefix accordingly. The same pattern likely applies to any SSR framework that doesn't pipe through `transformIndexHtml` (SvelteKit, Nuxt, …).
-
-The rest of the wiring is standard:
+The setup has two parts. The first is a plugin in [`vite.config.ts`](vite.config.ts), which only runs in the dev server:
 
 ```ts
-// vite.config.ts
-import { twd } from 'twd-js/vite-plugin'
-
-export default defineConfig({
-  plugins: [
-    // …reactRouter(), tailwindcss(), tsconfigPaths(), istanbul()…
-    twd({ testFilePattern: '/**/*.twd.test.{ts,tsx}', serviceWorker: false }),
-  ],
-  server: {
-    warmup: {
-      clientFiles: [
-        './app/twd-tests/**/*.twd.test.{ts,tsx}',
-        './app/root.tsx',
-      ],
-    },
-  },
-  optimizeDeps: {
-    include: ['twd-js/bundled'],
-  },
-})
+twd({
+  testFilePattern: '/**/*.twd.test.{ts,tsx}',
+  rootSelector: '[data-testid="testing-page"]', // where screenDom searches
+  search: true, // filter box
+  pace: true, // speed selector
+}),
 ```
 
-The `server.warmup` and `optimizeDeps` blocks aren't cosmetic — they're a second SSR-mode workaround. The injected `<script>` tag above points at a virtual module. Vite's dep scanner doesn't walk virtual modules, so it discovers its transitive deps lazily on the first browser request, optimizes them, and triggers an auto-reload to serve the optimized bundle.
+The second is specific to framework mode. The plugin normally adds its script to `index.html`, but here React Router renders the HTML and there is no such file. So [`app/entry.client.tsx`](app/entry.client.tsx) starts TWD:
 
-Locally it's a quick auto-refresh you barely notice. In headless CI (twd-cli + Puppeteer with a 10s timeout) it's a hard failure: `waitForSelector('#twd-sidebar-root')` times out because the bootstrap restarts mid-load and never finishes inside the window. `server.warmup.clientFiles` makes Vite walk those files' import graphs at startup. `optimizeDeps.include` explicitly pre-bundles the entry the virtual module pulls in. With both in place, no first-request optimization happens, no reload fires, and the sidebar mounts on first hit locally and in CI.
+```ts
+if (import.meta.env.DEV) {
+  import("virtual:twd/init");
+}
+```
 
----
+If your app has no `entry.client.tsx`, create it with `npx react-router reveal entry.client`. For TypeScript, declare the module as in [`app/twd.d.ts`](app/twd.d.ts).
 
-## The `testing-page` + `createRoutesStub` pattern
+A `<script>` tag in `root.tsx` also loads TWD, but it can run before React Refresh is ready. When that happens, the test files fail to load and the sidebar does not appear. The client entry always runs after it.
 
-React Router 7 route components consume `useLoaderData`, `useParams`, `useMatches` — they can't be rendered outside a router context. And you don't want to run the **real** router for component tests either: that pulls in the real loaders, real actions, real network. Those belong in their own backend tests.
+`server.warmup` and `optimizeDeps` in `vite.config.ts` prepare TWD and the tests when the server starts. Vite cannot find them by itself, because they are imported from a virtual module, and finding them late can reload the page during a run.
 
-This project splits the two cleanly:
+## 2. Read a test
 
-- **The harness page** (`app/routes/testing-page.tsx`) is an otherwise-empty route exposing a `<div data-testid="testing-page">` container.
-- **`setupReactRoot()`** (`app/twd-tests/utils.ts`) navigates to `/testing`, finds the container, and gives the test a fresh `createRoot`. Called from `beforeEach`.
-- **`createRoutesStub`** from `react-router` builds a tiny in-memory router with **only** the route under test, plus a stubbed `loader` and `action`.
+Most tests have three parts: mock, act and check. This is a shorter version of one in `todoList.twd.test.tsx`:
 
 ```tsx
-// app/twd-tests/todoList.twd.test.tsx (abridged)
-import { twd, expect, userEvent, screenDom } from 'twd-js'
-import { describe, it, beforeEach } from 'twd-js/runner'
-import { createRoutesStub, useLoaderData, useParams, useMatches } from 'react-router'
-import { createRoot } from 'react-dom/client'
+beforeEach(async () => {
+  await setupReactRoot(); // clears the mocks and gives a new React root
+});
 
-import TodoListPage from '~/routes/todolist'
-import todoListMock from './mocks/todoList.json'
-import { setupReactRoot } from './utils'
+it("should delete a todo", async () => {
+  // 1. Mock the API, always before the route renders
+  await mockTodos(todoListMock);
+  await twd.mockRequest("deleteTodo", {
+    method: "DELETE",
+    url: "http://localhost:3001/api/todos/1",
+    response: {},
+    status: 200,
+  });
 
-describe('Todo List Page', () => {
-  let root: ReturnType<typeof createRoot> | undefined
+  // 2. Render the route and use the page as a person would
+  renderRoutes([todosRoute], "/todos");
+  const deleteButton = await screenDom.findByRole("button", { name: "Delete Learn TWD" });
+  await userEvent.click(deleteButton);
 
-  beforeEach(async () => {
-    root = await setupReactRoot()
-  })
-
-  it('renders todos from the loader', async () => {
-    const Stub = createRoutesStub([
-      {
-        path: '/',
-        Component: () => {
-          const loaderData = useLoaderData()
-          const params = useParams()
-          const matches = useMatches() as any
-          return <TodoListPage loaderData={loaderData} params={params} matches={matches} />
-        },
-        loader() {
-          return { todos: todoListMock }
-        },
-      },
-    ])
-
-    root!.render(<Stub />)
-    await twd.wait(300)
-
-    twd.should(await screenDom.getByText('Learn TWD'), 'be.visible')
-    twd.should(await screenDom.getByText('Date: 2024-12-20'), 'be.visible')
-  })
-
-  it('submits the create-todo action with the right payload', async () => {
-    let actionRequest: Record<string, string> | null = null
-    const Stub = createRoutesStub([
-      {
-        path: '/todos',
-        Component: /* same wrapper as above */ () => null,
-        loader() { return { todos: [] } },
-        async action({ request }) {
-          const formData = await request.formData()
-          actionRequest = Object.fromEntries(formData) as Record<string, string>
-          return null
-        },
-      },
-    ])
-
-    root!.render(<Stub initialEntries={['/todos']} />)
-    await userEvent.type(await screenDom.getByLabelText('Title'), 'Test Todo')
-    await userEvent.click(await screenDom.getByRole('button', { name: 'Create Todo' }))
-
-    expect(actionRequest).to.deep.equal({ title: 'Test Todo', /* … */ })
-  })
-})
+  // 3. Check what happened
+  await twd.waitForRequest("deleteTodo");
+});
 ```
 
-### Frontend tests vs. backend tests
+The queries come from [Testing Library](https://testing-library.com/docs/queries/about/), so they find elements by role, label or text.
 
-This pattern makes the test boundary explicit:
+### Why the tests run at /testing
 
-- **Frontend tests** (these `.twd.test.tsx` files) assert on rendering and on what payload the form/UI produces. They never know that `fetchTodos()` exists — the loader is a stub.
-- **Backend tests** (when you write them) exercise the real `loader` and `action` directly — they're plain async functions that return data — and assert on the HTTP calls without ever rendering a component.
+In framework mode, loaders and actions run on the server. TWD runs in the browser and mocks the requests of the browser, so it cannot mock the ones of a real page. The tests mount the routes instead:
 
-Two suites, two responsibilities, no overlap. Each stays small, deterministic, and easy to diagnose when it fails.
+- [`/testing`](app/routes/testing-page.tsx) is a route with an empty container.
+- `setupReactRoot()`, in [`app/twd-tests/utils.tsx`](app/twd-tests/utils.tsx), opens it and creates a React root there.
+- `renderRoutes()` renders the routes with [`createRoutesStub`](https://reactrouter.com/api/utils/createRoutesStub), React Router's own tool for tests. It runs loaders and actions in the browser, with a router that keeps its URL in memory.
 
-See `app/twd-tests/helloWorld.twd.test.tsx` for the minimal version, and `todoList.twd.test.tsx` for loaders, actions, and form submission.
+You choose where the data comes from. The home page has no API, so its test returns an object:
 
----
+```tsx
+renderRoutes(
+  [{ path: "/", Component: Home, loader: () => ({ title: "Hello from a stub" }) }],
+  "/"
+);
+```
 
-## Project layout
+The todos page uses the same loader and action as the real route, and TWD mocks the API behind them. This also tests the request body, the error handling and the list that loads again after an action:
+
+```tsx
+const todosRoute = {
+  path: "/todos",
+  Component: TodoListPage,
+  ErrorBoundary,
+  loader: loadTodos,
+  action: todosAction,
+};
+```
+
+Three details to know:
+
+- Import loaders and actions from their own file, here [`app/loaders/todos.ts`](app/loaders/todos.ts). React Router removes the `loader` and `action` exports from route modules in the browser, so a test cannot import them from `app/routes`.
+- After an action, React Router runs the loaders again. To see the result in the page, mock the `GET` with the new data before you submit.
+
+- `twd.visit("/testing")` leaves the page and comes back, through a URL that does not exist. Keep a catch-all route like [`not-found.tsx`](app/routes/not-found.tsx) to answer it. Without one, React Router shows the error boundary of `root.tsx`, which replaces the whole `<html>` element, and the sidebar ends up on top of the page.
+
+These tests do not cover server rendering or the route `middleware`.
+
+More: [writing tests](https://twd.dev/writing-tests) and [API mocking](https://twd.dev/api-mocking).
+
+## 3. Run them headlessly
+
+```sh
+npm run test:ci
+```
+
+[`twd-cli`](https://twd.dev/ci-execution) starts the dev server, runs the tests in headless Chrome and stops the server. It writes a report to `.twd/report/index.html`.
+
+Some useful options:
+
+```sh
+# Only the tests whose name matches
+npx twd-cli run --test "create a todo"
+
+# Look for flaky tests: slow down the CPU and repeat
+npx twd-cli run --cpu-throttle 6 --repeat 5
+```
+
+Lint the tests in seconds, without a browser:
+
+```sh
+npm run lint:twd
+```
+
+## 4. Contract testing
+
+A mock can be wrong and the test still passes. To avoid that, `twd-cli` checks every mock against [`contracts/todos-3.0.json`](contracts/todos-3.0.json), the OpenAPI spec of the API.
+
+Try it. In [`app/twd-tests/mocks/todoList.json`](app/twd-tests/mocks/todoList.json), add a field to the first todo that the API does not have:
+
+```diff
+  "id": "1",
++ "rocket": true,
+  "title": "Learn TWD",
+```
+
+Run `npm run test:ci` again. The tests still pass, but the run now fails:
 
 ```
+MOCK ✗ GET /todos (200) — mock "getTodos" — in "Todo List Page > should display the todo list"
+    → response[0].rocket: unexpected property "rocket"
+```
+
+The setup is in [`twd.config.json`](twd.config.json):
+
+```json
+"contracts": [
+  {
+    "source": "./contracts/todos-3.0.json",
+    "baseUrl": "http://localhost:3001/api",
+    "mode": "error",
+    "strict": true
+  }
+]
+```
+
+You will also see warnings (⚠) for responses the spec does not describe, such as the 500 errors of the tests. They don't fail the run.
+
+More: [contract testing](https://twd.dev/contract-testing).
+
+## 5. Code coverage
+
+`npm run test:ci` also collects coverage. Print it, or open it as a page:
+
+```sh
+npm run collect:coverage:text
+npm run collect:coverage:html   # then open coverage/index.html
+```
+
+Look at the uncovered lines rather than the total. In `app/loaders/todos.ts` they show the answer to a failed delete, which has no test yet: a good first one to write yourself.
+
+More: [coverage](https://twd.dev/coverage).
+
+## 6. Video of a test
+
+```sh
+npx twd-cli run --record --test "create a todo"
+```
+
+This needs [ffmpeg](https://ffmpeg.org/) 8 or later. You get one clip per test in `.twd/report/recordings/`, without the sidebar.
+
+In a pull request, add the `record` label. The recording workflow then records the tests the branch added and comments a link to the videos. See it in [#1](https://github.com/BRIKEV/twd-react-router/pull/1).
+
+The size and speed of the clips are under `record` in `twd.config.json`.
+
+More: [recording](https://twd.dev/recording).
+
+## 7. All of it in CI
+
+| Workflow | When it runs | What it does |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | Pushes and pull requests to `main` | Lints and runs the tests, comments the contract report on the pull request and prints the coverage |
+| [`twd-record.yml`](.github/workflows/twd-record.yml) | A pull request gets the `record` label | Records the tests the branch added and comments a link to the videos |
+
+## Project structure
+
+```
+contracts/               # OpenAPI spec the mocks are checked against
 app/
-  api/
-    todos.ts             # axios client + types — used by real loaders/actions
-  components/
-    ui/                  # shadcn / Radix primitives
-    TodoItem.tsx
-  routes/
-    home.tsx             # /
-    todolist.tsx         # /todos — loader + action + form
-    testing-page.tsx     # /testing — empty mount container for tests
-  twd-tests/
-    mocks/
-      todoList.json
-    utils.ts             # setupReactRoot()
-    helloWorld.twd.test.tsx
-    todoList.twd.test.tsx
-  root.tsx               # Layout — includes the dev-only TWD <script> block
-  routes.ts              # route table
-data/
-  data.json              # json-server seed
-  routes.json            # json-server route rewrites
-twd.config.json          # twd-cli headless config
+├── api/                 # API client
+├── loaders/             # Loaders and actions, shared by the routes and the tests
+├── routes/              # Layout, Home, Todos, 404 and the empty /testing page
+├── components/          # Form, list and shadcn/ui components
+├── entry.client.tsx     # Hydrates the app and starts TWD in development
+├── routes.ts            # Route table
+└── twd-tests/           # TWD tests, their mocks and the render helpers
+data/                    # JSON Server data
+twd.config.json          # twd-cli: dev server, contracts, coverage and recording
 ```
 
----
-
-## Scripts
+## Other commands
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Vite dev server on `:5173` (TWD sidebar opens automatically) |
-| `npm run serve` | json-server on `:3001` |
-| `npm run serve:dev` | Both in parallel |
-| `npm run build` | React Router production build |
-| `npm run start` | Run the production build (`react-router-serve`) |
-| `npm run typecheck` | `react-router typegen && tsc` |
-| `npm run collect:coverage:text` | Print coverage to stdout (after a run via `twd-cli`) |
+| `npm run build` | Builds for production, without TWD or its service worker |
+| `npm run start` | Serves the production build |
+| `npm run typecheck` | Generates the route types and type-checks the project |
+| `npm run serve` | Starts only the JSON Server |
+
+## Learn more
+
+- [TWD documentation](https://twd.dev/)
+- [TWD with React Router](https://twd.dev/frameworks#react-router-framework-mode)
+- [React Router documentation](https://reactrouter.com/)
+- The same idea in other frameworks: [VanJS](https://github.com/BRIKEV/twd-vanjs-example), [Vue](https://github.com/BRIKEV/twd-vue-example), [Solid](https://github.com/BRIKEV/twd-solid-example) and [Nuxt](https://github.com/BRIKEV/twd-nuxt-example)
