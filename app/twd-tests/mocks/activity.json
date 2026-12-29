@@ -1,0 +1,23 @@
+[
+  {
+    "id": "comments-2",
+    "todoId": "1",
+    "type": "comment",
+    "text": "Grace added a comment",
+    "createdAt": "2024-12-03T16:05:00.000Z"
+  },
+  {
+    "id": "comments-1",
+    "todoId": "1",
+    "type": "comment",
+    "text": "Ada added a comment",
+    "createdAt": "2024-12-02T09:30:00.000Z"
+  },
+  {
+    "id": "todos-1",
+    "todoId": "1",
+    "type": "created",
+    "text": "Todo created",
+    "createdAt": "2024-12-01T08:00:00.000Z"
+  }
+]

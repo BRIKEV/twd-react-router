@@ -2,7 +2,7 @@
 
 A small todo app built with [React Router](https://reactrouter.com/) v7 in framework mode, with server rendering, and tested with [TWD (Test While Developing)](https://twd.dev/). Use it to see what TWD gives you, one step at a time.
 
-![TWD sidebar next to a React Router todo page: a test types a title, a description and a date, the new todo joins the list, and then all the tests run](docs/twd-sidebar.gif)
+![TWD sidebar next to a React Router todo page with tabs: a test posts a comment, finds it in the Activity tab, and then all the tests run](docs/twd-sidebar.gif)
 
 Those are real tests, clicking through the real pages in the browser. No backend is running: TWD mocks every request.
 
@@ -122,10 +122,37 @@ const todosRoute = {
 };
 ```
 
+Nested routes work in the same way. [`todoDetails.twd.test.tsx`](app/twd-tests/todoDetails.twd.test.tsx) renders the todo page with its three tabs, each one a child route:
+
+```tsx
+const todoRoute = {
+  path: "/todos/:todoId",
+  Component: TodoPage,
+  ErrorBoundary: TodoError,
+  loader: loadTodo,
+  children: [
+    { index: true as const, Component: TodoDetails },
+    { path: "comments", Component: TodoComments, action: addCommentAction },
+    {
+      path: "activity",
+      Component: TodoActivity,
+      ErrorBoundary: ActivityError,
+      loader: loadActivity,
+    },
+  ],
+};
+```
+
+Posting a comment runs the action, then the loader of the parent, so the number in the tab changes too:
+
+![React Router todo page in a TWD recording: a new comment shows as sending, the Comments tab goes from 2 to 3, and the Activity tab lists it](docs/todo-comments.gif)
+
+With the whole tree in the test, you can also check that when the activity fails to load, only that tab shows an error.
+
 Three details to know:
 
-- Import loaders and actions from their own file, here [`app/loaders/todos.ts`](app/loaders/todos.ts). React Router removes the `loader` and `action` exports from route modules in the browser, so a test cannot import them from `app/routes`.
-- After an action, React Router runs the loaders again. To see the result in the page, mock the `GET` with the new data before you submit.
+- Import loaders and actions from their own file, here in [`app/loaders`](app/loaders). React Router removes the `loader` and `action` exports from route modules in the browser, so a test cannot import them from `app/routes`.
+- After an action that works, React Router runs the loaders again. To see the result in the page, mock the `GET` with the new data before you submit.
 
 - `twd.visit("/testing")` leaves the page and comes back, through a URL that does not exist. Keep a catch-all route like [`not-found.tsx`](app/routes/not-found.tsx) to answer it. Without one, React Router shows the error boundary of `root.tsx`, which replaces the whole `<html>` element, and the sidebar ends up on top of the page.
 
@@ -145,7 +172,7 @@ Some useful options:
 
 ```sh
 # Only the tests whose name matches
-npx twd-cli run --test "create a todo"
+npx twd-cli run --test "add a comment"
 
 # Look for flaky tests: slow down the CPU and repeat
 npx twd-cli run --cpu-throttle 6 --repeat 5
@@ -209,7 +236,7 @@ More: [coverage](https://twd.dev/coverage).
 ## 6. Video of a test
 
 ```sh
-npx twd-cli run --record --test "create a todo"
+npx twd-cli run --record --test "add a comment"
 ```
 
 This needs [ffmpeg](https://ffmpeg.org/) 8 or later. You get one clip per test in `.twd/report/recordings/`, without the sidebar.
@@ -234,12 +261,12 @@ contracts/               # OpenAPI spec the mocks are checked against
 app/
 ├── api/                 # API client
 ├── loaders/             # Loaders and actions, shared by the routes and the tests
-├── routes/              # Layout, Home, Todos, 404 and the empty /testing page
-├── components/          # Form, list and shadcn/ui components
+├── routes/              # Layout, Home, Todos, the todo tabs, 404 and the empty /testing page
+├── components/          # Forms, lists and shadcn/ui components
 ├── entry.client.tsx     # Hydrates the app and starts TWD in development
 ├── routes.ts            # Route table
 └── twd-tests/           # TWD tests, their mocks and the render helpers
-data/                    # JSON Server data
+data/                    # JSON Server data and activity log
 twd.config.json          # twd-cli: dev server, contracts, coverage and recording
 ```
 

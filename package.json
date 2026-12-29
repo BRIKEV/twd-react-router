@@ -6,7 +6,7 @@
     "build": "react-router build",
     "dev": "react-router dev",
     "dev:ci": "CI=true react-router dev",
-    "serve": "json-server --watch data/data.json --routes data/routes.json --port 3001",
+    "serve": "json-server --watch data/data.json --routes data/routes.json --middlewares data/activity.cjs --port 3001",
     "serve:dev": "npm-run-all --parallel serve dev",
     "start": "react-router-serve ./build/server/index.js",
     "typegen": "react-router typegen",

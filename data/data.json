@@ -12,5 +12,51 @@
       "description": "Create a todo list application to demonstrate TWD features",
       "date": "2024-12-25"
     }
+  ],
+  "comments": [
+    {
+      "id": "1",
+      "todoId": "1",
+      "author": "Ada",
+      "text": "The sidebar tutorial is a good place to start.",
+      "createdAt": "2024-12-02T09:30:00.000Z"
+    },
+    {
+      "id": "2",
+      "todoId": "1",
+      "author": "Grace",
+      "text": "I added the link to the docs.",
+      "createdAt": "2024-12-03T16:05:00.000Z"
+    }
+  ],
+  "activity": [
+    {
+      "id": "todos-1",
+      "todoId": "1",
+      "type": "created",
+      "text": "Todo created",
+      "createdAt": "2024-12-01T08:00:00.000Z"
+    },
+    {
+      "id": "comments-1",
+      "todoId": "1",
+      "type": "comment",
+      "text": "Ada added a comment",
+      "createdAt": "2024-12-02T09:30:00.000Z"
+    },
+    {
+      "id": "comments-2",
+      "todoId": "1",
+      "type": "comment",
+      "text": "Grace added a comment",
+      "createdAt": "2024-12-03T16:05:00.000Z"
+    },
+    {
+      "id": "todos-2",
+      "todoId": "2",
+      "type": "created",
+      "text": "Todo created",
+      "createdAt": "2024-12-01T08:10:00.000Z"
+    }
   ]
 }

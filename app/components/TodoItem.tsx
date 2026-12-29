@@ -1,4 +1,4 @@
-import { useFetcher } from "react-router";
+import { Link, useFetcher } from "react-router";
 import Alert from "~/components/Alert";
 import { Button } from "~/components/ui/button";
 import type { Todo } from "~/api/todos";
@@ -10,7 +10,11 @@ export default function TodoItem({ todo }: { todo: Todo }) {
   return (
     <li className="space-y-4 rounded-lg border bg-card p-6">
       <div>
-        <h3 className="text-xl font-semibold">{todo.title}</h3>
+        <h3 className="text-xl font-semibold">
+          <Link to={`/todos/${todo.id}`} className="underline-offset-4 hover:underline">
+            {todo.title}
+          </Link>
+        </h3>
         <p className="mt-2 text-muted-foreground">{todo.description}</p>
       </div>
       <div className="flex items-center justify-between gap-4">
