@@ -22,7 +22,9 @@ type StubRoutes = Parameters<typeof createRoutesStub>[0];
 
 /** Renders the routes at a URL, inside the app layout. The router is new on every call. */
 export function renderRoutes(routes: StubRoutes, url: string) {
-  const Stub = createRoutesStub([{ Component: AppLayout, children: routes }]);
+  const Stub = createRoutesStub([
+    { Component: AppLayout, HydrateFallback: () => null, children: routes },
+  ]);
   const props: ComponentProps<typeof Stub> = { initialEntries: [url] };
   root!.render(<Stub {...props} />);
 }

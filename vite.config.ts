@@ -18,6 +18,7 @@ export default defineConfig({
     }),
     twd({
       testFilePattern: '/**/*.twd.test.{ts,tsx}',
+      rootSelector: '[data-testid="testing-page"]', // where screenDom searches, see app/routes/testing-page.tsx
       search: true, // filter box
       pace: true, // speed selector
     }),
